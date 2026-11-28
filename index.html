@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MorfoCitra – Morphological Filtering pada Citra Tulisan</title>
+  <meta name="description" content="Implementasi Morphological Filtering untuk mengurangi noise pada citra tulisan menggunakan operasi morfologi matematis. Berjalan langsung di browser." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="bingkai">
+
+  <!-- ================= NAVBAR ================= -->
+  <header class="navbar" id="navbar">
+    <a href="#beranda" class="logo">Morfo<span>Citra</span></a>
+    <!-- Menu yang sedang dilihat otomatis diberi kelas "aktif" (warna hijau) oleh js/app.js -->
+    <nav class="menu" id="menu">
+      <a href="#beranda">Beranda</a>
+      <a href="#konsep">Konsep</a>
+      <a href="#alur">Alur</a>
+      <a href="#dataset">Dataset</a>
+      <a href="#eksperimen">Eksperimen</a>
+      <a href="#hasil">Hasil</a>
+      <button type="button" class="menu-presentasi" data-buka-presentasi>Presentasi</button>
+    </nav>
+    <div class="nav-aksi">
+      <button type="button" class="btn btn-garis-hijau btn-kecil" data-buka-presentasi title="Mulai presentasi (layar penuh)">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 4h18v12H13v2h3v2H8v-2h3v-2H3zm2 2v8h14V6zm4 1.5l6 2.5-6 2.5z"/></svg>
+        Presentasi
+      </button>
+      <a href="#eksperimen" class="btn btn-hijau btn-kecil">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg>
+        Coba Demo
+      </a>
+      <button class="hamburger" id="hamburger" aria-label="Buka menu" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <!-- ================= HERO ================= -->
+  <section class="hero" id="beranda">
+    <div class="hero-langit"></div>
+    <svg class="hero-bukit" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 210 Q180 120 360 190 T720 170 T1200 150 V320 H0Z" fill="#4f7a3f" opacity=".55"/>
+      <path d="M0 250 Q250 180 520 240 T1200 220 V320 H0Z" fill="#3e6a32" opacity=".8"/>
+      <g fill="#2c4f25" opacity=".9">
+        <path d="M70 250 l26 -90 l26 90z"/><path d="M110 255 l20 -70 l20 70z"/>
+        <path d="M1040 235 l30 -110 l30 110z"/><path d="M1090 240 l22 -80 l22 80z"/><path d="M1000 245 l18 -60 l18 60z"/>
+      </g>
+      <path d="M0 285 Q300 245 600 280 T1200 270 V320 H0Z" fill="#5d8f45"/>
+    </svg>
+
+    <div class="hero-isi">
+      <div class="hero-teks">
+        <span class="badge">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 4h16v16H4zM7 7v10h10V7z"/></svg>
+          Pengolahan Citra Digital
+        </span>
+        <h1>Bersihkan Noise pada Citra Tulisan</h1>
+        <p>Implementasi <strong>Morphological Filtering</strong> dengan erosion, dilation, opening, dan closing. Unggah gambar tulisanmu, beri noise sintetis, lalu lihat operasi mana yang paling efektif berdasarkan IoU dan F1-score.</p>
+        <div class="hero-tombol">
+          <a href="#eksperimen" class="btn btn-garis">Mulai Eksperimen</a>
+          <button type="button" class="btn btn-putih" data-buka-presentasi>▶ Mulai Presentasi</button>
+          <a href="#konsep" class="tautan-terang">Pelajari konsepnya →</a>
+        </div>
+      </div>
+
+      <figure class="hero-kartu">
+        <div class="hero-kartu-panel">
+          <canvas id="heroNoisy" width="60" height="30"></canvas>
+          <figcaption>Noisy</figcaption>
+        </div>
+        <div class="panah">→</div>
+        <div class="hero-kartu-panel">
+          <canvas id="heroBersih" width="60" height="30"></canvas>
+          <figcaption>Opening 3×3</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================= BAR PENCARIAN / UPLOAD CEPAT ================= -->
+  <div class="bar-cepat">
+    <div class="bar-cepat-input">
+      <label class="bar-bagian" for="inputCepat">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5zm7-16l-5 5h3v6h4V9h3z"/></svg>
+        <span id="labelCepat">Pilih gambar tulisan (jpg/png)…</span>
+      </label>
+      <input type="file" id="inputCepat" accept="image/*" hidden />
+      <span class="bar-pemisah"></span>
+      <span class="bar-bagian bar-redup">4 jenis noise · 64 konfigurasi</span>
+      <span class="bar-ikon" title="Tanpa server: diproses di browser">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6z"/></svg>
+      </span>
+    </div>
+    <button class="btn btn-hijau" id="tombolContohCepat">Pakai Contoh</button>
+  </div>
+
+  <!-- ================= TENTANG ================= -->
+  <section class="tentang" id="konsep">
+    <div class="tentang-gambar">
+      <div class="lencana-bulat">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm13 0h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg>
+        <span>Citra Biner</span>
+      </div>
+      <div class="foto-bingkai">
+        <canvas id="ilustrasiTentang" width="96" height="60"></canvas>
+      </div>
+      <div class="lencana-kecil">SE</div>
+    </div>
+    <div class="tentang-teks">
+      <h2>Apa itu Morphological Filtering?</h2>
+      <p>Morfologi matematis memproses <strong>bentuk</strong> objek pada citra biner. Sebuah <em>structuring element</em> (kernel kecil berbentuk persegi atau elips) digeser ke seluruh citra untuk menipiskan, menebalkan, menghapus bintik, atau menutup lubang pada goresan huruf.</p>
+      <p>Pada proyek ini, satu gambar tulisan bersih dijadikan <strong>ground truth</strong>. Empat jenis noise sintetis ditambahkan, lalu setiap operasi diuji dengan kernel 3×3 dan 5×5, bentuk persegi dan elips. Tidak ada training model; yang dibandingkan adalah kombinasi operasi dan kernel.</p>
+      <div class="tentang-aksi">
+        <a href="#eksperimen" class="btn btn-hijau">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+          Jalankan Demo
+        </a>
+        <a href="#operasi" class="tautan-hijau">Lihat operasinya</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= EMPAT OPERASI ================= -->
+  <section class="operasi" id="operasi">
+    <h2 class="judul-tengah">4 Operasi Morfologi yang Diuji</h2>
+    <p class="sub-tengah">Contoh di bawah dihitung langsung oleh browser dengan kernel persegi 3×3.</p>
+    <div class="kartu-grid">
+      <article class="kartu">
+        <div class="kartu-gambar"><canvas class="mini" data-op="erosion" data-noise="salt_pepper" width="80" height="40"></canvas></div>
+        <div class="kartu-isi">
+          <h3>Erosion</h3>
+          <p>Menipiskan foreground. Bintik putih kecil hilang, tetapi goresan huruf juga ikut menipis.</p>
+          <span class="rumus">A ⊖ B</span>
+        </div>
+      </article>
+      <article class="kartu">
+        <div class="kartu-gambar"><canvas class="mini" data-op="dilation" data-noise="lubang_hitam" width="80" height="40"></canvas></div>
+        <div class="kartu-isi">
+          <h3>Dilation</h3>
+          <p>Menebalkan foreground. Lubang kecil tertutup, tetapi huruf yang berdekatan bisa menyatu.</p>
+          <span class="rumus">A ⊕ B</span>
+        </div>
+      </article>
+      <article class="kartu">
+        <div class="kartu-gambar"><canvas class="mini" data-op="opening" data-noise="bintik_putih" width="80" height="40"></canvas></div>
+        <div class="kartu-isi">
+          <h3>Opening</h3>
+          <p>Erosion lalu dilation. Diharapkan efektif menghapus bintik putih terpisah tanpa banyak mengubah huruf.</p>
+          <span class="rumus">(A ⊖ B) ⊕ B</span>
+        </div>
+      </article>
+      <article class="kartu">
+        <div class="kartu-gambar"><canvas class="mini" data-op="closing" data-noise="goresan_terputus" width="80" height="40"></canvas></div>
+        <div class="kartu-isi">
+          <h3>Closing</h3>
+          <p>Dilation lalu erosion. Diharapkan efektif menutup lubang dan menyambung celah kecil pada goresan.</p>
+          <span class="rumus">(A ⊕ B) ⊖ B</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= ALUR ================= -->
+  <section class="alur" id="alur">
+    <h2 class="judul-tengah">Alur Program</h2>
+    <ol class="alur-list">
+      <li><span>1</span><h4>Input</h4><p>Unggah satu gambar tulisan bersih.</p></li>
+      <li><span>2</span><h4>Preprocessing</h4><p>Grayscale, Otsu, tulisan putih di latar hitam.</p></li>
+      <li><span>3</span><h4>Noise</h4><p>Salt-and-pepper, bintik, lubang, goresan terputus.</p></li>
+      <li><span>4</span><h4>Filtering</h4><p>4 operasi × 2 ukuran × 2 bentuk kernel.</p></li>
+      <li><span>5</span><h4>Evaluasi</h4><p>Piksel foreground, komponen, IoU, F1-score.</p></li>
+      <li><span>6</span><h4>Output</h4><p>Gambar, CSV, analisis, dan ZIP.</p></li>
+    </ol>
+  </section>
+
+  <!-- ================= DATASET ================= -->
+  <!-- Isi daftar foto di dataset/daftar-dataset.js. Galeri di bawah dibuat otomatis oleh js/dataset.js -->
+  <section class="dataset" id="dataset">
+    <h2 class="judul-tengah">Dataset Kelompok</h2>
+    <p class="sub-tengah"><span id="dsJumlah">0</span> citra tulisan dengan isi teks yang sama (materi TWK): tulisan cetak dan tulisan tangan tiga penulis berbeda.</p>
+
+    <div class="ds-atas">
+      <div class="ds-ringkasan" id="dsRingkasan"></div>
+      <div class="ds-penjelasan">
+        <h3>Cara membaca</h3>
+        <ul>
+          <li>Klik foto untuk <strong>memperbesar</strong>; tombol unduh ada di pojok kanan atas pop up.</li>
+          <li><strong>Uji di Lab</strong> memuat foto ke Laboratorium lalu langsung menjalankan noise + 64 konfigurasi.</li>
+          <li><strong>Proses Seluruh Dataset</strong> menjalankan 64 konfigurasi untuk setiap foto dan merangkum IoU rata-rata.</li>
+          <li>Setiap foto memakai ground truth-nya sendiri (hasil Otsu dari foto itu).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="filter-chip" id="dsFilter"></div>
+    <div class="info" id="dsPesan" hidden></div>
+    <div class="ds-galeri" id="dsGaleri"></div>
+
+    <div class="panel ds-panel">
+      <div class="panel-kepala"><span class="nomor">∑</span><div><h3>Hasil Morfologi Seluruh Dataset</h3><p>Parameter noise, lebar maks, dan seed mengikuti form di Laboratorium (Langkah 1–2).</p></div></div>
+      <div class="baris-kontrol">
+        <button type="button" class="btn btn-hijau" id="dsTombolBatch">Proses Seluruh Dataset</button>
+        <div class="progres" id="dsProgres" hidden><div class="progres-isi" id="dsProgresIsi"></div><span id="dsProgresTeks">0%</span></div>
+      </div>
+      <div id="dsHasil"></div>
+    </div>
+  </section>
+
+  <!-- ================= EKSPERIMEN ================= -->
+  <section class="eksperimen" id="eksperimen">
+    <h2 class="judul-tengah">Laboratorium Eksperimen</h2>
+    <p class="sub-tengah">Semua proses berjalan di browser kamu. Gambar tidak dikirim ke server mana pun.</p>
+
+    <!-- LANGKAH 1 -->
+    <div class="panel" id="langkah1">
+      <div class="panel-kepala"><span class="nomor">1</span><div><h3>Upload & Preprocessing</h3><p>Grayscale → Gaussian blur 3×3 → Otsu → tulisan putih (255), latar hitam (0).</p></div></div>
+      <div class="zona-upload" id="zonaUpload">
+        <input type="file" id="inputGambar" accept="image/*" hidden />
+        <svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M19 13v6H5v-6H3v8h18v-8zM11 4.8V16h2V4.8l3.6 3.6L18 7l-6-6-6 6 1.4 1.4z"/></svg>
+        <p><strong>Seret gambar ke sini</strong> atau klik untuk memilih file</p>
+        <small>Tulisan gelap di kertas terang, kontras jelas, lebar 600–1000 px</small>
+      </div>
+      <div class="baris-kontrol">
+        <button class="btn btn-garis-hijau" id="tombolContoh">Pakai gambar contoh</button>
+        <label class="kontrol">Inversi
+          <select id="pilihInversi">
+            <option value="auto">Otomatis</option>
+            <option value="true">Paksa inversi</option>
+            <option value="false">Tanpa inversi</option>
+          </select>
+        </label>
+        <label class="kontrol">Lebar maks
+          <input type="number" id="maksLebar" value="800" min="200" max="1600" step="50" />
+        </label>
+      </div>
+      <div class="info" id="infoPre" hidden></div>
+      <div class="galeri g3" id="galeriPre"></div>
+    </div>
+
+    <!-- LANGKAH 2 -->
+    <div class="panel terkunci" id="langkah2">
+      <div class="panel-kepala"><span class="nomor">2</span><div><h3>Noise Sintetis</h3><p>Empat kondisi dibuat dari ground truth yang sama. Atur parameter untuk tingkat noise rendah/tinggi.</p></div></div>
+      <div class="param-grid">
+        <label class="kontrol">Salt-and-pepper p <output id="outP">0.03</output>
+          <input type="range" id="paramP" min="0.005" max="0.10" step="0.005" value="0.03" /></label>
+        <label class="kontrol">Jumlah bintik putih <input type="number" id="paramBintik" value="150" min="0" max="2000" /></label>
+        <label class="kontrol">Radius bintik maks <input type="number" id="paramRBintik" value="2" min="0" max="6" /></label>
+        <label class="kontrol">Jumlah lubang hitam <input type="number" id="paramLubang" value="200" min="0" max="2000" /></label>
+        <label class="kontrol">Radius lubang maks <input type="number" id="paramRLubang" value="2" min="0" max="6" /></label>
+        <label class="kontrol">Jumlah celah <input type="number" id="paramCelah" value="30" min="0" max="500" /></label>
+        <label class="kontrol">Lebar celah maks <input type="number" id="paramLebarCelah" value="3" min="2" max="8" /></label>
+        <label class="kontrol">Seed <input type="number" id="paramSeed" value="42" /></label>
+      </div>
+      <div class="baris-kontrol"><button class="btn btn-hijau" id="tombolNoise">Buat Noise</button></div>
+      <div class="galeri g5" id="galeriNoise"></div>
+    </div>
+
+    <!-- LANGKAH 3 -->
+    <div class="panel terkunci" id="langkah3">
+      <div class="panel-kepala"><span class="nomor">3</span><div><h3>Morphological Filtering</h3><p>Keempat operasi dicoba pada setiap citra noisy: 4 noise × 4 operasi × 2 ukuran × 2 bentuk = 64 citra.</p></div></div>
+      <div class="baris-kontrol">
+        <button class="btn btn-hijau" id="tombolFilter">Jalankan 64 Konfigurasi</button>
+        <div class="progres" id="progres" hidden><div class="progres-isi" id="progresIsi"></div><span id="progresTeks">0%</span></div>
+      </div>
+      <div id="penampil" hidden>
+        <div class="tab-noise" id="tabNoise"></div>
+        <div class="baris-kontrol">
+          <div class="segmen" id="segUkuran"><button data-v="3" class="aktif">3×3</button><button data-v="5">5×5</button></div>
+          <div class="segmen" id="segBentuk"><button data-v="persegi" class="aktif">Persegi</button><button data-v="elips">Elips</button></div>
+          <div class="kernel-vis" id="kernelVis"></div>
+        </div>
+        <div class="galeri g3" id="galeriFilter"></div>
+        <p class="catatan">Klik gambar mana pun untuk memperbesarnya (zoom dengan scroll, unduh lewat tombol di pojok kanan atas). Bandingkan setiap hasil dengan ground truth: apakah bintik hilang, lubang tertutup, celah tersambung, dan apakah huruf terlalu tipis/tebal?</p>
+      </div>
+    </div>
+
+    <!-- LANGKAH 4 -->
+    <div class="panel terkunci" id="hasil">
+      <div class="panel-kepala"><span class="nomor">4</span><div><h3>Evaluasi</h3><p>Metrik dihitung terhadap ground truth bersih. Filtering berguna jika IoU-nya melampaui baris "tanpa filter".</p></div></div>
+      <div class="kartu-terbaik" id="kartuTerbaik"></div>
+      <div class="baris-kontrol">
+        <label class="kontrol">Tampilkan
+          <select id="filterTabel"><option value="semua">Semua jenis noise</option></select>
+        </label>
+        <button class="btn btn-garis-hijau" id="unduhCsv">Unduh CSV</button>
+        <button class="btn btn-hijau" id="unduhZip">Unduh Semua (ZIP)</button>
+      </div>
+      <div class="tabel-wadah"><table id="tabel"><thead></thead><tbody></tbody></table></div>
+    </div>
+
+    <!-- LANGKAH 5 -->
+    <div class="panel terkunci" id="langkah5">
+      <div class="panel-kepala"><span class="nomor">5</span><div><h3>Analisis Otomatis & Draft Kesimpulan</h3><p>Disusun dari angka aktual. Ini bahan laporan; tetap periksa gambar perbandingan secara visual.</p></div></div>
+      <div id="analisis"></div>
+      <div class="baris-kontrol"><button class="btn btn-garis-hijau" id="unduhTxt">Unduh analisis (.txt)</button></div>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="footer">
+    <div>
+      <a href="#beranda" class="logo logo-terang">Morfo<span>Citra</span></a>
+      <p>Mini proyek Pengolahan Citra Digital:<br/>Implementasi Morphological Filtering untuk Mengurangi Noise pada Citra Tulisan Menggunakan Operasi Morfologi Matematis.</p>
+    </div>
+    <div>
+      <h4>Kelompok 7</h4>
+      <p>Nanda Aulia Rahman (2505551110)<br/>Ni Wayan Silpia Gita Maharani (2505551119)<br/>Ida Ayu Putu Audrey Tara Cahyarani (2505551128)</p>
+      <p>Teknologi Informasi, Fakultas Teknik<br/>Universitas Udayana · 2026</p>
+    </div>
+    <div>
+      <h4>Sumber</h4>
+      <a href="notebook/Morphological_Filtering_Citra_Tulisan.ipynb">Notebook Google Colab (.ipynb)</a>
+      <a href="#dataset">Dataset kelompok</a>
+      <a href="#eksperimen">Demo di browser</a>
+      <a href="#presentasi" data-buka-presentasi>Presentasi</a>
+    </div>
+    <div>
+      <h4>Teknologi</h4>
+      <p>HTML, CSS, JavaScript murni<br/>Algoritma disamakan dengan OpenCV</p>
+    </div>
+  </footer>
+</div>
+
+<!-- =====================================================================
+     PRESENTASI (tampil layar penuh di atas website)
+     - Buka: tombol "Presentasi" di navbar, atau alamat .../index.html#presentasi
+     - Edit teks slide langsung di bawah ini. Satu slide = satu <section class="slide">.
+     - data-judul      : judul singkat (dipakai di slide pembagian materi)
+     - data-pembicara  : nama anggota yang membawakan slide itu
+     - <aside class="catatan-pembicara"> : catatan untuk pembicara (tekan N saat presentasi)
+     - Elemen ber-atribut data-isi="..." diisi otomatis oleh js/presentasi.js
+     ===================================================================== -->
+<div class="pres" id="presentasi" hidden role="dialog" aria-modal="true" aria-label="Presentasi">
+  <div class="pres-panggung" id="presPanggung">
+    <div class="pres-deck" id="presDeck">
+
+      <!-- 1. SAMPUL -->
+      <section class="slide slide-sampul" data-judul="Pembukaan" data-pembicara="Nanda Aulia Rahman">
+        <div class="sampul-kiri">
+          <span class="badge">Mini Proyek · Pengolahan Citra Digital</span>
+          <h1>Implementasi Morphological Filtering untuk Mengurangi Noise pada Citra Tulisan</h1>
+          <p class="sampul-sub">Menggunakan Operasi Morfologi Matematis: erosion, dilation, opening, dan closing</p>
+          <div class="sampul-kelompok">
+            <strong>Kelompok 7</strong>
+            <ul>
+              <li>Nanda Aulia Rahman <span>2505551110</span></li>
+              <li>Ni Wayan Silpia Gita Maharani <span>2505551119</span></li>
+              <li>Ida Ayu Putu Audrey Tara Cahyarani <span>2505551128</span></li>
+            </ul>
+          </div>
+          <p class="sampul-kecil">Dosen pengampu: Dr. Ir. I Wayan Agus Surya Darma, S.Kom., M.T.<br/>Program Studi Sarjana Teknologi Informasi · Fakultas Teknik · Universitas Udayana · 2026</p>
+        </div>
+        <div class="sampul-kanan" data-isi="sampul"></div>
+        <aside class="catatan-pembicara">Salam pembuka, perkenalkan kelompok dan judul proyek. Sebutkan bahwa seluruh presentasi dan demo berjalan langsung di website ini.</aside>
+      </section>
+
+      <!-- 2. LATAR BELAKANG -->
+      <section class="slide" data-judul="Latar belakang" data-pembicara="Nanda Aulia Rahman">
+        <h2>Latar Belakang</h2>
+        <div class="dua-kolom">
+          <div>
+            <p class="lead">Mahasiswa sering membaca dokumen hasil <strong>pemindaian (scan)</strong> buku dan materi kuliah. Hasil scan tidak selalu jelas.</p>
+            <ul class="poin">
+              <li>Kualitas alat pemindai dan kondisi fisik buku</li>
+              <li>Pencahayaan tidak merata, proses scan kurang optimal</li>
+              <li>Muncul <strong>bintik/bercak noise</strong>, goresan tidak rata, bagian huruf terputus</li>
+              <li>Akibatnya: tulisan sulit dibaca dan dipahami</li>
+            </ul>
+          </div>
+          <div class="kotak-sorot">
+            <h3>Pendekatan proyek</h3>
+            <p><strong>Morfologi citra</strong> (mathematical morphology) memproses <em>bentuk</em> objek tulisan dengan erosion, dilation, opening, dan closing untuk mengurangi noise, memperbaiki bentuk karakter, dan mengisi celah kecil.</p>
+          </div>
+        </div>
+        <aside class="catatan-pembicara">Ceritakan masalah nyata: scan buku yang berbintik atau tulisan tipis. Tekankan bahwa hasilnya bergantung pada kondisi citra dan parameter.</aside>
+      </section>
+
+      <!-- 3. DASAR TEORI -->
+      <section class="slide" data-judul="Dasar teori" data-pembicara="Nanda Aulia Rahman">
+        <h2>Citra Digital &amp; Morfologi Citra</h2>
+        <div class="tiga-kolom">
+          <div class="kartu-slide"><h3>Citra warna</h3><p>Tiap piksel kombinasi R, G, B (8 bit per kanal), sekitar 16 juta warna.</p></div>
+          <div class="kartu-slide"><h3>Citra grayscale</h3><p>Satu kanal intensitas 0–255. Tahap antara sebelum thresholding.</p></div>
+          <div class="kartu-slide sorot"><h3>Citra biner</h3><p>Hanya dua nilai. Di proyek ini <strong>tulisan = putih (255)</strong>, <strong>latar = hitam (0)</strong>.</p></div>
+        </div>
+        <p class="lead" style="margin-top:28px"><strong>Morfologi citra</strong> adalah pendekatan non-linear yang memproses struktur geometris objek memakai pola acuan kecil bernama <strong>structuring element (SE)</strong>. Kegunaannya: filtering, penghilangan noise, ekstraksi fitur, segmentasi.</p>
+        <aside class="catatan-pembicara">Jelaskan mengapa citra diubah menjadi biner: operasi morfologi bekerja pada bentuk foreground (tulisan).</aside>
+      </section>
+
+      <!-- 4. STRUCTURING ELEMENT -->
+      <section class="slide" data-judul="Structuring element" data-pembicara="Nanda Aulia Rahman">
+        <h2>Structuring Element yang Diuji</h2>
+        <p class="lead">Dua bentuk × dua ukuran. Ukuran besar memberi perubahan lebih kuat, tetapi berisiko menghapus detail huruf atau menutup celah antarhuruf.</p>
+        <div data-isi="kernel" class="kernel-slide"></div>
+        <p class="catatan-kecil">Catatan: kernel elips 3×3 di OpenCV berbentuk tanda plus (+), sehingga berbeda dari persegi 3×3.</p>
+        <aside class="catatan-pembicara">Tunjukkan bentuk tiap kernel. Elips 3x3 = plus, elips 5x5 = mendekati lingkaran.</aside>
+      </section>
+
+      <!-- 5. EMPAT OPERASI -->
+      <section class="slide" data-judul="Empat operasi morfologi" data-pembicara="Nanda Aulia Rahman">
+        <h2>Empat Operasi Morfologi</h2>
+        <div data-isi="operasi" class="operasi-slide"></div>
+        <aside class="catatan-pembicara">Kiri tiap gambar = citra noisy, kanan = hasil operasi (kernel persegi 3x3). Opening = erosion lalu dilation; closing = dilation lalu erosion.</aside>
+      </section>
+
+      <!-- 6. METODE -->
+      <section class="slide" data-judul="Metode & alur sistem" data-pembicara="Ni Wayan Silpia Gita Maharani">
+        <h2>Metode &amp; Alur Sistem</h2>
+        <ol class="diagram-blok">
+          <li><strong>Input</strong><span>Citra tulisan bersih</span></li>
+          <li><strong>Preprocessing</strong><span>Grayscale → Otsu → biner</span></li>
+          <li><strong>Noise sintetis</strong><span>4 jenis gangguan</span></li>
+          <li><strong>Morphological filtering</strong><span>4 operasi × 2 bentuk × 2 ukuran</span></li>
+          <li><strong>Evaluasi</strong><span>IoU, F1, komponen</span></li>
+          <li><strong>Output</strong><span>Citra, tabel, analisis</span></li>
+        </ol>
+        <div class="tiga-kolom" style="margin-top:34px">
+          <div class="kartu-slide"><h3>Metode</h3><p>Eksperimen pengolahan citra berbasis mathematical morphology.</p></div>
+          <div class="kartu-slide"><h3>Alat</h3><p>Google Colab, Python, OpenCV, NumPy. Versi web: JavaScript (hasil identik dengan OpenCV).</p></div>
+          <div class="kartu-slide"><h3>Acuan</h3><p>Citra biner bersih (ground truth) tiap foto, tidak pernah diubah.</p></div>
+        </div>
+        <aside class="catatan-pembicara">Jelaskan diagram blok dari kiri ke kanan. Tekankan bahwa noise dibuat dari salinan ground truth agar evaluasi adil.</aside>
+      </section>
+
+      <!-- 7. DATASET -->
+      <section class="slide" data-judul="Dataset" data-pembicara="Ni Wayan Silpia Gita Maharani">
+        <h2>Dataset Citra Tulisan</h2>
+        <div class="dataset-slide">
+          <div data-isi="dataset-tabel"></div>
+          <div data-isi="dataset-galeri" class="galeri-slide"></div>
+        </div>
+        <p></p>
+        <aside class="catatan-pembicara">Jelaskan empat kategori dan alasan memakai tiga penulis serta dua alat tulis.</aside>
+      </section>
+
+      <!-- 8. PREPROCESSING -->
+      <section class="slide" data-judul="Preprocessing & ground truth" data-pembicara="Ni Wayan Silpia Gita Maharani">
+        <h2>Preprocessing &amp; Ground Truth</h2>
+        <div data-isi="preprocessing" class="baris-gambar tiga"></div>
+        <ul class="poin sejajar">
+          <li>Grayscale, lalu Gaussian blur 3×3 agar Otsu stabil</li>
+          <li>Otsu memilih ambang otomatis</li>
+          <li>Tulisan dibuat putih, latar hitam</li>
+          <li>Hasil biner = <strong>ground truth</strong> foto itu</li>
+        </ul>
+        <aside class="catatan-pembicara">Contoh diambil dari foto dataset pertama yang tersedia. Sebutkan bahwa tiap foto punya ground truth sendiri.</aside>
+      </section>
+
+      <!-- 9. NOISE -->
+      <section class="slide" data-judul="Noise sintetis" data-pembicara="Ni Wayan Silpia Gita Maharani">
+        <h2>Empat Jenis Noise Sintetis</h2>
+        <div data-isi="noise" class="baris-gambar lima"></div>
+        <table class="tabel-slide">
+          <thead><tr><th>Noise</th><th>Bentuk gangguan</th><th>Aspek yang diamati</th></tr></thead>
+          <tbody>
+            <tr><td>Salt-and-pepper</td><td>Piksel putih & hitam acak</td><td>Pengaruh operasi pada noise di objek dan latar</td></tr>
+            <tr><td>Bintik putih</td><td>Objek putih kecil di latar</td><td>Penghilangan objek kecil yang tidak diinginkan</td></tr>
+            <tr><td>Lubang hitam</td><td>Piksel hitam di dalam goresan</td><td>Penutupan lubang kecil pada karakter</td></tr>
+            <tr><td>Goresan terputus</td><td>Celah 2–3 px memotong goresan</td><td>Perbaikan keterhubungan goresan</td></tr>
+          </tbody>
+        </table>
+        <aside class="catatan-pembicara">Noise dibuat dengan seed tetap sehingga bisa direproduksi.</aside>
+      </section>
+
+      <!-- 10. EVALUASI -->
+      <section class="slide" data-judul="Desain eksperimen & evaluasi" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <h2>Desain Eksperimen &amp; Metrik Evaluasi</h2>
+        <div class="dua-kolom">
+          <div>
+            <div class="rumus-besar">4 noise × 4 operasi × 2 ukuran × 2 bentuk = <strong>64</strong> <small>konfigurasi per citra</small></div>
+            <div class="rumus-besar"><span data-isi="jumlah-citra">10</span> citra × 64 = <strong data-isi="jumlah-total">640</strong> <small>citra hasil</small></div>
+            <p>Baris “tanpa filter (noisy)” dipakai sebagai pembanding: filtering dianggap membantu jika IoU-nya <strong>lebih tinggi</strong> dari citra noisy.</p>
+          </div>
+          <div class="kartu-slide">
+            <h3>Metrik (foreground = putih)</h3>
+            <p class="rumus-teks">IoU = TP / (TP + FP + FN)</p>
+            <p class="rumus-teks">F1 = 2TP / (2TP + FP + FN)</p>
+            <ul>
+              <li><strong>TP</strong>: putih di hasil dan di ground truth</li>
+              <li><strong>FP</strong>: putih di hasil, seharusnya hitam</li>
+              <li><strong>FN</strong>: hitam di hasil, seharusnya putih</li>
+              <li>Ditambah jumlah piksel foreground &amp; connected components</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="catatan-pembicara">Jelaskan bahwa angka tetap harus dicek visual: huruf yang rusak kadang masih punya IoU cukup tinggi.</aside>
+      </section>
+
+      <!-- 11. CONTOH HASIL (interaktif) -->
+      <section class="slide" data-judul="Contoh hasil" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <h2>Contoh Hasil Morphological Filtering</h2>
+        <div data-isi="contoh" class="contoh-slide"></div>
+        <aside class="catatan-pembicara">Pilih foto, jenis noise, dan kernel. Bandingkan setiap hasil dengan ground truth; angka hijau/oranye = IoU naik/turun dibanding noisy. Klik gambar untuk memperbesar.</aside>
+      </section>
+
+      <!-- 12. HASIL SELURUH DATASET -->
+      <section class="slide" data-judul="Hasil seluruh dataset" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <h2>Hasil Seluruh Dataset</h2>
+        <div data-isi="hasil"></div>
+        <aside class="catatan-pembicara">Batang abu-abu = rata-rata IoU citra noisy, batang hijau = rata-rata IoU konfigurasi terbaik. Sebutkan konfigurasi terbaik tiap noise.</aside>
+      </section>
+
+      <!-- 13. PEMBAHASAN -->
+      <section class="slide" data-judul="Pembahasan" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <h2>Pembahasan</h2>
+        <div class="dua-kolom">
+          <div class="kartu-slide">
+            <h3>Temuan dari angka</h3>
+            <ul data-isi="temuan"></ul>
+          </div>
+          <div class="kartu-slide">
+            <h3>Pemeriksaan visual</h3>
+            <!-- Ganti poin di bawah dengan hasil pengamatan kelompok setelah melihat gambar perbandingan -->
+            <ul>
+              <li>Apakah erosion/opening menipiskan atau menghapus goresan tipis (terutama tulisan pulpen)?</li>
+              <li>Apakah dilation/closing 5×5 menyatukan huruf yang berdekatan?</li>
+              <li>Apakah celah yang lebih lebar dari kernel tetap tidak tersambung?</li>
+              <li>Bagaimana perbedaan hasil antara tulisan spidol (tebal) dan pulpen (tipis)?</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="catatan-pembicara">Bagian kiri dihitung otomatis dari hasil seluruh dataset. Bagian kanan diisi dari pengamatan visual kelompok.</aside>
+      </section>
+
+      <!-- 14. KESIMPULAN -->
+      <section class="slide" data-judul="Kesimpulan" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <h2>Kesimpulan</h2>
+        <ol class="poin-besar" data-isi="kesimpulan"></ol>
+        <aside class="catatan-pembicara">Hubungkan setiap poin dengan rumusan masalah. Poin bernomor otomatis diambil dari hasil seluruh dataset.</aside>
+      </section>
+
+      <!-- 15. DEMO -->
+      <section class="slide slide-demo" data-judul="Demo langsung" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <h2>Demo Langsung</h2>
+        <p class="lead">Website ini menjalankan seluruh proses di browser, tanpa server. Unggah foto tulisan, beri noise, jalankan 64 konfigurasi, lalu lihat evaluasinya.</p>
+        <div class="demo-tombol">
+          <button type="button" class="btn btn-hijau" data-aksi-pres="lab">Buka Laboratorium</button>
+          <button type="button" class="btn btn-garis-hijau" data-aksi-pres="dataset">Buka Galeri Dataset</button>
+        </div>
+        <p class="catatan-kecil">Kembali ke presentasi: tombol “Presentasi” di navbar (slide terakhir yang dibuka akan diingat).</p>
+        <aside class="catatan-pembicara">Klik Buka Laboratorium, pilih Uji di Lab pada salah satu foto dataset, tunjukkan pop up zoom gambar.</aside>
+      </section>
+
+      <!-- 16. PENUTUP -->
+      <section class="slide slide-sampul slide-penutup" data-judul="Penutup & tanya jawab" data-pembicara="Ida Ayu Putu Audrey Tara Cahyarani">
+        <div class="sampul-kiri">
+          <h1>Terima Kasih</h1>
+          <p></p>
+          <div class="sampul-kelompok">
+            <strong>Kelompok 7</strong>
+            <ul></ul>
+          </div>
+        </div>
+        <div class="sampul-kanan" data-isi="sampul"></div>
+        <aside class="catatan-pembicara">Ucapkan terima kasih dan buka sesi tanya jawab.</aside>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="pres-catatan" id="presCatatan" hidden></div>
+  <div class="pres-progres"><div id="presProgres"></div></div>
+  <div class="pres-kontrol">
+    <span></span>
+    <div class="pres-tengah">
+      <button type="button" data-pres="sebelum" title="Sebelumnya (←)">‹</button>
+      <span id="presNomor">1 / 1</span>
+      <button type="button" data-pres="berikut" title="Berikutnya (→ / Spasi)">›</button>
+    </div>
+    <div class="pres-kanan">
+      <button type="button" data-pres="catatan" title="Catatan pembicara (N)">Catatan</button>
+      <button type="button" data-pres="layar" title="Layar penuh (F)">Layar penuh</button>
+      <button type="button" data-pres="tutup" title="Tutup (Esc)">✕</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/morfologi.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/lightbox.js"></script>
+<script src="js/app.js"></script>
+<script src="dataset/daftar-dataset.js"></script>
+<script src="js/dataset.js"></script>
+<script src="js/presentasi.js"></script>
+</body>
+</html>
